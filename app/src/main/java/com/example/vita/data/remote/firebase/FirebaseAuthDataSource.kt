@@ -67,7 +67,7 @@ class FirebaseAuthDataSource @Inject constructor(
                 .build()
             result.user?.updateProfile(profileUpdates)?.await()
 
-            // ✅ Devuelve el User construido desde los datos del formulario
+            // Devuelve el User construido desde los datos del formulario
             // (no desde toDomain()) para evitar problemas con la caché
             // de Firebase que podría no reflejar el displayName aún.
             Result.success(user.copy(idUsuario = uid))

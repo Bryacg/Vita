@@ -38,11 +38,7 @@ class CreateAccountViewModel @Inject constructor(
 
             registerUseCase(userDelFormulario, password).fold(
                 onSuccess = { usuarioRegistrado ->
-                    // usuarioRegistrado ya tiene el UID real y el nombre del formulario
                     try {
-                        // ✅ Pasamos el User con el nombre real al UseCase.
-                        // ObtenerSesionUseCase lo guarda en Room directamente
-                        // sin depender del displayName de Firebase.
                         val sesion = obtenerSesionUseCase(usuarioRegistrado)
 
                         _uiState.update {

@@ -1,17 +1,36 @@
 package com.example.vita.ui.screens.Retos
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.example.vita.ui.components.retos.*
+import com.example.vita.ui.components.retos.CardRetosD
+import com.example.vita.ui.components.retos.RetosHeroHeader
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -28,15 +47,12 @@ fun RetosScreen(viewModel: RetosViewModel = hiltViewModel()) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
-        // ── 1. Cabecera hero ──────────────────────────────────────────────
-        // Recibe la lista de retos ya cargada y el filtro activo para
-        // calcular las stats inline sin tocar el ViewModel.
-        RetosHeroHeader(
+
+    RetosHeroHeader(
             retos        = uiState.retos,
             filtroActual = filtroSeleccionado
         )
 
-        // ── 2. Contenido scrollable debajo de la cabecera ─────────────────
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -46,7 +62,6 @@ fun RetosScreen(viewModel: RetosViewModel = hiltViewModel()) {
         ) {
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Spinner de carga con mensaje de IA
             if (uiState.isLoading) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -63,7 +78,6 @@ fun RetosScreen(viewModel: RetosViewModel = hiltViewModel()) {
                 }
             }
 
-            // ── Selector de tipo ──────────────────────────────────────────
             Row(
                 modifier              = Modifier
                     .fillMaxWidth()
@@ -84,7 +98,6 @@ fun RetosScreen(viewModel: RetosViewModel = hiltViewModel()) {
                 )
             }
 
-            // ── Lista de retos filtrada ───────────────────────────────────
             val retosFiltrados = uiState.retos.filter {
                 it.type.equals(filtroSeleccionado, ignoreCase = true)
             }

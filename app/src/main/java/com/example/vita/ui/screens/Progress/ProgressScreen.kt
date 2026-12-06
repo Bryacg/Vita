@@ -1,13 +1,27 @@
 package com.example.vita.ui.screens.Progress
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.*
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -52,7 +66,6 @@ fun ProgressScreen(viewModel: ProgressViewModel = hiltViewModel()) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
-            // ── Cabecera de sección con botón refresh ─────────────────────
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -71,7 +84,6 @@ fun ProgressScreen(viewModel: ProgressViewModel = hiltViewModel()) {
                 }
             }
 
-            // ── Grid 2×2 de estadísticas ──────────────────────────────────
             Column(
                 modifier            = Modifier.padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -171,7 +183,6 @@ fun ProgressScreen(viewModel: ProgressViewModel = hiltViewModel()) {
     }
 }
 
-// ── Componentes internos ──────────────────────────────────────────────────────
 
 @Composable
 private fun StatCard(

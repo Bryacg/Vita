@@ -19,7 +19,12 @@ import com.example.vita.domain.usecase.progreso.ObtenerOCrearProgresoUseCase
 import com.example.vita.domain.usecase.retos.ActualizarProgresoRetoUseCase
 import com.example.vita.domain.usecase.retos.ObtenerRetosActivosUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -51,12 +56,6 @@ class HomeViewModel @Inject constructor(
         cargarDatosEstaticos(mostrarCarga = true)
     }
 
-    /**
-     * Observa user y progress como Flow (mismo patrón que ProgressViewModel).
-     * Así, cualquier cambio de XP/nivel/racha —venga de Retos, Comida o el
-     * minijuego de Godot— se refleja automáticamente en Home sin necesidad
-     * de recargar la pantalla ni reabrir la app.
-     */
     private fun observarUsuarioYProgresoReactivo(uid: String) {
         viewModelScope.launch {
             combine(
@@ -75,11 +74,7 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Carga los datos que aún no son reactivos por Flow (comidas de hoy,
-     * retos activos). Se puede volver a llamar manualmente tras acciones
-     * puntuales (registrar comida, actualizar reto).
-     */
+
     fun cargarDatosEstaticos(mostrarCarga: Boolean = false) {
         val uid = userId ?: return
         viewModelScope.launch {
@@ -111,7 +106,6 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    // Se conserva por compatibilidad con las llamadas existentes en el resto del ViewModel.
     fun cargarDatos(mostrarCarga: Boolean = true) {
         cargarDatosEstaticos(mostrarCarga)
     }

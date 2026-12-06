@@ -31,13 +31,7 @@ class GameViewModel @Inject constructor(
     private val _navegarAJuego = MutableSharedFlow<String>()
     val navegarAJuego: SharedFlow<String> = _navegarAJuego.asSharedFlow()
 
-    /**
-     * Se llama al presionar "Jugar ahora".
-     * Otorga la XP de inmediato (sin esperar resultado de Godot vía
-     * broadcast/intent, que resultó poco confiable en ciertos
-     * dispositivos/fabricantes) y luego lanza el juego para que el
-     * usuario disfrute la experiencia visual del minijuego.
-     */
+
     fun solicitarAbrirJuego(packageName: String = "com.example.atrapasalud") {
         val uid = authRepository.getCurrentUserId() ?: run {
             android.util.Log.e("GameViewModel", "❌ No hay usuario autenticado")
@@ -82,11 +76,6 @@ class GameViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Se llama cuando el usuario regresa de Godot (independientemente
-     * de si llegó resultado por broadcast/archivo o no). Ya no procesa
-     * XP aquí — solo limpia el estado de "juego activo".
-     */
     fun onRegresarDeJuego(resultado: String?) {
         android.util.Log.d(
             "GameViewModel",

@@ -14,7 +14,7 @@ class ObtenerSesionUseCase @Inject constructor(
     data class ResultadoSesion(val necesitaPerfil: Boolean)
 
     /**
-     * Para Login (email o Google): lee el nombre desde Firebase.
+    Para Login (email o Google): lee el nombre desde Firebase.
      */
     suspend operator fun invoke(): ResultadoSesion = invoke(usuarioRegistrado = null)
 

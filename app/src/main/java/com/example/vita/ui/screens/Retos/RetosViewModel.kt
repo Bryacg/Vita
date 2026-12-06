@@ -20,7 +20,7 @@ import javax.inject.Inject
 @HiltViewModel
 class RetosViewModel @Inject constructor(
     private val authRepository: AuthRepository,
-    private val obtenerRetosDeHoyUseCase: ObtenerRetosDeHoyUseCase,   // ✅ nuevo
+    private val obtenerRetosDeHoyUseCase: ObtenerRetosDeHoyUseCase,
     private val obtenerUsuarioUseCase: ObtenerUsuarioUseCase,
     private val generarYGuardarRetosUseCase: GenerarYGuardarRetosUseCase,
     private val actualizarProgresoRetoUseCase: ActualizarProgresoRetoUseCase,
