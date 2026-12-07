@@ -1,330 +1,537 @@
-# 🎮 VitaGame - App de Gamificación para la Salud
+# 🎮 VitaGame
 
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-blue.svg)](https://kotlinlang.org/)
-[![Android](https://img.shields.io/badge/Android-API%2024%2B-green.svg)](https://developer.android.com/)
-[![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Latest-purple.svg)](https://developer.android.com/jetpack/compose)
-[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF.svg)](https://kotlinlang.org/)
+[![Android](https://img.shields.io/badge/Android-API%2024%2B-3DDC84.svg)](https://developer.android.com/)
+[![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
+[![Room](https://img.shields.io/badge/Room-2.6.1-orange.svg)](https://developer.android.com/training/data-storage/room)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-> **Transforma tus hábitos saludables en una aventura llena de retos, logros y recompensas.**
+> **Educación sobre hábitos alimentarios saludables mediante gamificación.**
+> Registra tus comidas, completa retos generados con IA, juega minijuegos y sube de nivel.
 
-VitaGame es una aplicación Android que combina seguimiento nutricional, retos diarios/semanales y minijuegos para motivar a los usuarios a mantener un estilo de vida saludable mediante mecánicas de gamificación.
+VitaGame es una aplicación Android nativa desarrollada como **trabajo de titulación (Propuesta
+Tecnológica)** en la Facultad de Ciencias Informáticas de la Universidad Técnica de Manabí. Combina
+seguimiento nutricional, retos diarios y semanales, un chatbot nutricional y minijuegos hechos en
+Godot, con un sistema de XP, niveles, rachas y logros que refuerza la motivación del usuario.
+ 
+---
+
+## 📑 Tabla de contenidos
+
+1. [¿Cómo funciona?](#-cómo-funciona)
+2. [Características](#-características)
+3. [Sistema de gamificación](#-sistema-de-gamificación)
+4. [Arquitectura](#️-arquitectura)
+5. [Modelo de datos](#-modelo-de-datos)
+6. [Integración con Godot](#-integración-con-godot)
+7. [Tecnologías](#-tecnologías)
+8. [Configuración del proyecto](#️-configuración-del-proyecto)
+9. [Estructura del proyecto](#-estructura-del-proyecto)
+10. [Limitaciones conocidas y roadmap](#-limitaciones-conocidas-y-roadmap)
+11. [Licencia](#-licencia)
 
 ---
 
-## 📑 Tabla de Contenidos
-- [🎮 Características Principales](#-características-principales)
-- [🏗️ Arquitectura](#️-arquitectura)
-- [🚀 Tecnologías Utilizadas](#-tecnologías-utilizadas)
-- [🎨 Diseño y UX](#-diseño-y-ux)
-- [🛠️ Configuración del Proyecto](#️-configuración-del-proyecto)
-- [🎯 Sistema de Gamificación](#-sistema-de-gamificación)
-- [📈 Roadmap](#-roadmap)
-- [🤝 Contribuir](#-contribuir)
+## 🔍 ¿Cómo funciona?
+
+El usuario recorre este ciclo, y cada acción alimenta el mismo contador de XP:
+
+```mermaid
+flowchart LR
+    A[Inicio de sesión<br/>Email o Google] --> B[Perfil biométrico<br/>peso, altura, edad]
+    B --> C[Home]
+    C --> D[Registrar comida<br/>texto o voz]
+    C --> E[Retos diarios<br/>y semanales]
+    C --> F[Minijuegos Godot]
+    D -->|+3 a +20 XP| G[(XP total<br/>Room)]
+    E -->|+80 XP al completar| G
+    F -->|+170 XP| G
+    G --> H[Nivel, racha<br/>y logros]
+    H --> I[Pantalla Progreso<br/>gráficos e IMC]
+```
+
+**Paso a paso:**
+
+1. **Acceso.** El usuario acepta los términos de protección de datos e inicia sesión con
+   correo/contraseña o con Google (Credential Manager + Firebase Auth). Si es su primera vez, se le
+   lleva a completar el perfil biométrico.
+2. **Registro de comidas.** Escribe o dicta lo que comió. La IA (Gemini) estima las calorías y un
+   clasificador local asigna una categoría nutricional (*Muy saludable, Saludable, Regular, Poco
+   sano*). Según la categoría se suma XP.
+3. **Retos.** Al abrir la pantalla de Retos, la app genera con Gemini 4 retos diarios para ese día
+   y, los lunes, 4 retos semanales. Cada toque en el botón avanza el reto en 1; mantener presionado
+   lo completa al instante.
+4. **Minijuegos.** Los juegos están hechos en Godot y se instalan como APK independientes. La app
+   verifica que estén instalados antes de otorgar XP y abrirlos.
+5. **Progreso.** Cada vez que se gana XP se actualiza el registro del día, se recalcula la racha, se
+   sincroniza el XP total y el nivel del usuario, y la UI se actualiza automáticamente (Room +
+   Flow).
+6. **Chatbot.** Un botón flotante abre el "Chef IA", que responde usando el contexto del usuario (
+   nivel, biometría, gustos y alergias).
+7. **Recordatorios.** WorkManager programa notificaciones de hidratación y caminata a la hora que el
+   usuario configure en su perfil.
 
 ---
 
-## 📱 Características Principales
+## 📱 Características
 
-### 🏠 **Panel de Control (Home)**
-- Dashboard personalizado con resumen del usuario
-- Registro rápido de comidas con clasificación nutricional automática
-- Sistema de XP basado en la calidad de las comidas
-- Visualización de retos del día activos
-- Acceso directo a minijuegos
+### 🏠 Home
 
-### 🎯 **Sistema de Retos**
-- **Retos Diarios**: Generados automáticamente cada día con IA (Gemini)
-- **Retos Semanales**: Desafíos más complejos que se generan los lunes
-- Progreso de retos con incremento paso a paso
-- Recompensas de XP al completar retos
-- Clasificación por categorías nutricionales
+- Cabecera con nombre, nivel, XP total y racha.
+- Formulario de registro de alimentos con **dictado por voz** (`es-EC`) y estimación de calorías con
+  IA.
+- Banner de feedback tras registrar una comida (categoría y XP ganada).
+- Lista de comidas del día con total de kcal y opción de eliminar.
+- "Reto del día": prioriza el reto que ya tiene avance.
 
-### 🤖 **ChatBot Chef IA**
-- Asistente virtual powered by Gemini para recomendaciones de recetas
-- Chat en tiempo real integrado con Floating Action Button
-- Interfaz de chat con burbujas animadas
-- Sugerencias personalizadas basadas en preferencias alimentarias
+### 🎯 Retos
 
-### 🎮 **Minijuegos (Godot Engine)**
-- **"Atrapa Saludable"**: Juego de velocidad para capturar alimentos saludables
-- **"Nutri Defensores"**: Juego de defensa contra comida chatarra
-- Integración con juegos Godot como apps externas
-- Sistema de recompensas de XP por victoria (+170 XP)
+- **Diarios:** 4 retos generados por IA cada día. Vencen a las 23:59:59.
+- **Semanales:** 4 retos generados **solo los lunes**. Vencen el domingo a las 23:59:59.
+- Estados: `ACTIVO` → `PROGRESSO` → `COMPLETED` o `EXPIRED`.
+- Los retos vencidos se marcan como expirados automáticamente al abrir la pantalla.
 
-### 📊 **Seguimiento de Progreso**
-- Gráficos de XP semanal (barras)
-- Gráficos de calorías semanales (líneas)
-- Indicador de IMC con visualización visual
-- Sistema de niveles y experiencia acumulada
-- Racha de días consecutivos completando retos
-- Contador de logros desbloqueados
+### 🎮 Minijuegos (Godot)
 
-### 👤 **Perfil de Usuario**
-- Gestión de datos biométricos (peso, altura, edad, género)
-- Preferencias alimentarias personalizables
-- Recordatorios configurables (agua y caminata)
-- Sincronización con Firebase Auth
+- **Atrapa Saludable** (`com.example.atrapasalud`)
+- **Nutri Defensores** (`com.example.velocidad`)
+- Si el juego no está instalado **no se otorga XP** y se muestra un error.
 
+### 🤖 Chef IA
+
+- Chat con burbujas, historial guardado en Room.
+- Cada mensaje se enriquece con un prompt que incluye nombre, nivel, peso, altura, edad, género,
+  alimentos que gustan/disgustan y **alergias** (el bot tiene prohibido sugerirlas).
+
+### 📊 Progreso
+
+- Tarjetas de nivel, XP, comidas registradas y logros.
+- Indicador de **IMC** con categorías.
+- Gráfico de barras de **XP de los últimos 7 días**.
+- Gráfico de líneas de **calorías de los últimos 7 días**.
+
+### 👤 Perfil
+
+- Datos biométricos editables.
+- Preferencias alimentarias: *Gusta, Disgusta, Alérgico*.
+- Colección de logros.
+- Recordatorios configurables de **agua** (por defecto 09:00) y **caminata** (por defecto 17:30).
+- Cierre de sesión (borra los datos locales del usuario).
+
+---
+
+## 🎯 Sistema de gamificación
+
+Todas las constantes viven en `domain/model/GameConfig.kt`.
+
+### Economía de XP
+
+| Acción                       | XP   |
+|------------------------------|------|
+| Comida *Muy saludable*       | +20  |
+| Comida *Saludable*           | +15  |
+| Comida *Regular*             | +8   |
+| Comida *Poco sana*           | +3   |
+| Comida que supera 700 kcal   | +2   |
+| Completar un reto            | +80  |
+| Abrir un minijuego instalado | +170 |
+
+### Clasificación nutricional
+
+`NutritionClassifier` decide la categoría en este orden:
+
+1. **Límite calórico:** si la ingesta es ≥ 700 kcal, se fuerza a *Poco sano* (puntaje 20).
+2. **Palabras clave:** busca coincidencias en diccionarios (frutas y verduras, proteínas magras,
+   harinas, ultraprocesados).
+3. **Respaldo por calorías:** ≤150 *Muy saludable*, ≤300 *Saludable*, ≤500 *Regular*, más *Poco
+   sano*.
+
+| Categoría     | `healthyScore` |
+|---------------|----------------|
+| Muy saludable | 90             |
+| Saludable     | 70             |
+| Regular       | 50             |
+| Poco sano     | 20             |
+
+### Niveles
+
+El nivel se calcula por **rangos fijos de XP total** (`LevelCalculator`):
+
+| Nivel | Título         | XP            |
+|-------|----------------|---------------|
+| 1     | Aprendiz       | 0 – 500       |
+| 2     | Explorador     | 501 – 1 500   |
+| 3     | Entusiasta     | 1 501 – 3 000 |
+| 4     | Especialista   | 3 001 – 5 000 |
+| 5     | Nutri-Guerrero | 5 001 – 7 500 |
+| 6     | Maestro        | 7 501+        |
+
+### Rachas
+
+Al ganar XP por primera vez en el día:
+
+- Si existe registro de **ayer**, la racha es `racha de ayer + 1`.
+- Si no existe, la racha **vuelve a 1**.
+
+### Logros
+
+Se **evalúan en tiempo real** a partir del estado del usuario (`AchievementRules`):
+
+| Logro              | Condición                                   |
+|--------------------|---------------------------------------------|
+| Nivel Principiante | Alcanzar el nivel 2                         |
+| Maestro Gourmet    | Registrar 3 o más preferencias alimentarias |
+| Perfil Completo    | Registrar peso en el perfil biométrico      |
+| Racha de Agua      | Activar el recordatorio de hidratación      |
+
+### Flujo de XP
+
+```mermaid
+sequenceDiagram
+    participant UI as Pantalla
+    participant VM as ViewModel
+    participant UC as AgregarXpUseCase
+    participant P as ProgresoRepository
+    participant U as UserRepository
+    UI->>VM: acción (comida, reto, juego)
+    VM->>UC: invoke(uid, xp)
+    UC->>P: ¿existe registro de hoy?
+    alt Día nuevo
+        UC->>P: insertar registro (xp, racha, nivel)
+    else Ya existe
+        UC->>P: sumar XP al registro de hoy
+    end
+    UC->>P: getTotalXpDeSiempre()
+    UC->>U: updateUserXpAndLevel(total, nivel)
+    U-->>UI: Flow actualiza Home y Perfil
+```
+
+ 
 ---
 
 ## 🏗️ Arquitectura
 
+**Clean Architecture + MVVM** con inyección de dependencias (Hilt) y un enfoque **offline-first**:
+Room es la fuente de verdad local.
+
+```mermaid
+flowchart TB
+    subgraph UI[ui/ — Presentación]
+        S[Screens + Composables]
+        VM[ViewModels<br/>StateFlow]
+    end
+    subgraph D[domain/ — Negocio puro]
+        UC[Use Cases]
+        M[Models]
+        RI[Repository interfaces]
+    end
+    subgraph DA[data/ — Datos]
+        RP[Repository impl]
+        L[(Room<br/>DAOs + Entities)]
+        R[Remote:<br/>Firebase Auth, Gemini]
+        MP[Mappers]
+    end
+    S --> VM --> UC --> RI
+    RP -.implementa.-> RI
+    RP --> L
+    RP --> R
+    RP --> MP
 ```
-VitaGame/
-├── 📱 app/src/main/java/com/example/vita/
-│   ├── 🎯 ui/                          # Capa de Presentación
-│   │   ├── screens/                    # Pantallas (Login, Home, Retos, etc.)
-│   │   ├── components/                 # Componentes reutilizables
-│   │   ├── charts/                     # Gráficos personalizados
-│   │   ├── navigation/                 # Sistema de navegación
-│   │   └── theme/                      # Temas y colores
-│   ├── 🧠 domain/                      # Capa de Dominio
-│   │   ├── model/                      # Modelos de dominio
-│   │   └── usecase/                    # Casos de uso
-│   ├── 💾 data/                        # Capa de Datos
-│   │   ├── local/                      # Room Database (DAO, Entities)
-│   │   ├── remote/                     # Firebase & APIs
-│   │   ├── repository/                 # Implementaciones de repositorios
-│   │   └── mapper/                     # Mapeadores de datos
-│   ├── 🔧 di/                          # Inyección de dependencias (Hilt)
-│   └── ⚙️ work/                        # WorkManager (recordatorios)
-└── 🎨 app/src/main/res/                # Recursos Android
+
+| Capa       | Responsabilidad                                                                                                 |
+|------------|-----------------------------------------------------------------------------------------------------------------|
+| **UI**     | Composables sin lógica de negocio. Cada pantalla tiene su `ViewModel` con un `StateFlow<UiState>`.              |
+| **Domain** | Modelos, interfaces de repositorio y casos de uso. No depende de Android (salvo casos puntuales).               |
+| **Data**   | Implementaciones de repositorios, DAOs de Room, fuentes remotas (Firebase y Gemini) y mappers `Entity ↔ Model`. |
+| **DI**     | Módulos Hilt: `AuthModule`, `DatabaseModule`, `NetworkModule`, `RepositoryModule`, `WorkMarkerModule`.          |
+| **Work**   | Workers de WorkManager para recordatorios.                                                                      |
+
+**Reactividad:** `UserDao.getUserStream()` y `ProgressDao.getProgresoStream()` devuelven `Flow`.
+Home y Progreso se suscriben con `combine(...)`, así que al ganar XP la pantalla se actualiza sola.
+ 
+---
+
+## 🗄️ Modelo de datos
+
+Base de datos Room `vita_database`, **versión 2** (migración `MIGRATION_1_2` agrega `chat_message`).
+
+```mermaid
+erDiagram
+    users ||--o| profile : tiene
+    users ||--o{ progress : registra
+    users ||--o{ meal : consume
+    users ||--o{ challenge : recibe
+    users ||--o{ achievement : desbloquea
+    users ||--o{ game_result : juega
+    users ||--o{ food_preference : define
+    food ||--o{ food_preference : referencia
+ 
+    users {
+        string idUsuario PK
+        string email
+        string name
+        string lastName
+        int currentLevel
+        int currentXp
+    }
+    profile {
+        long id PK
+        string userId FK
+        float height
+        float weight
+        int age
+        string gender
+    }
+    progress {
+        long id PK
+        string userId FK
+        int level
+        int xp
+        float weight
+        float bmi
+        long date
+        int streakDays
+    }
+    meal {
+        long id PK
+        string userId FK
+        string name
+        int calories
+        int healthyScore
+        long date
+    }
+    challenge {
+        long id PK
+        string userId FK
+        string name
+        string type
+        int targetValue
+        int currentValue
+        string status
+        long deadline
+    }
+    food_preference {
+        long id PK
+        string userId FK
+        long foodId FK
+        string preferenceType
+    }
+    food {
+        long id PK
+        string name
+        string category
+    }
+    achievement {
+        long id PK
+        string userId FK
+        string name
+        boolean unlocked
+    }
+    game_result {
+        long id PK
+        string userId FK
+        string name
+        int xpEarned
+        long date
+    }
 ```
 
-### **Patrón Arquitectónico: Clean Architecture + MVVM**
+> `chat_message` (`id`, `userId`, `sender`, `content`, `timestamp`) no tiene clave foránea.
 
-| Capa | Tecnología | Descripción |
-|------|-----------|-------------|
-| **UI** | Jetpack Compose + Material 3 | Interfaces declarativas y reactivas |
-| **ViewModel** | Hilt ViewModel + StateFlow | Gestión de estado y lógica de presentación |
-| **Domain** | Use Cases + Models | Lógica de negocio pura |
-| **Data** | Repository Pattern | Abstracción de fuentes de datos |
-| **Local** | Room + KSP | Base de datos SQLite con tipado seguro |
-| **Remote** | Firebase + Retrofit | Autenticación, Firestore y APIs |
+**Decisiones de diseño:**
 
----
-
-## 🚀 Tecnologías Utilizadas
-
-### **Core Android**
-- **Kotlin 2.0.21** - Lenguaje principal
-- **Jetpack Compose** - UI toolkit moderno
-- **Material Design 3** - Sistema de diseño
-- **Navigation Component** - Navegación entre pantallas
-
-### **Inyección de Dependencias**
-- **Hilt 2.52** - DI framework
-- **KSP** - Procesamiento de anotaciones
-
-### **Persistencia Local**
-- **Room 2.6.1** - ORM para SQLite
-- **DataStore** - Preferencias tipadas (opcional)
-
-### **Backend & Cloud**
-- **Firebase BOM 33.7.0**
-  - **Firebase Auth** - Autenticación (Email/Contraseña, Google Sign-In)
-  - **Firestore** - Base de datos NoSQL
-  - **Analytics** - Análisis de uso
-- **Google Play Services Auth** - OAuth 2.0
-
-### **Networking**
-- **Retrofit 2.11.0** - Cliente HTTP
-- **OkHttp 4.12.0** - Interceptor de logs
-- **Kotlinx Serialization** - Serialización JSON
-
-### **IA & ML**
-- **Gemini API** (Google AI) - Generación de retos y chatbot
-- **Google AI Client** - SDK oficial para Android
-
-### **Gráficos & UI**
-- **Vico Charts** - Gráficos estadísticos
-- **Canvas API** - Dibujos personalizados
-
-### **Background Processing**
-- **WorkManager 2.10.0** - Tareas programadas (recordatorios)
-
-### **Game Engine Integration**
-- **Godot Engine** - Motor de juegos integrado
-- **Apps externas de Godot** lanzadas desde la app
+- `progress` guarda **un registro por día** (fecha a las 00:00). El XP total se obtiene con
+  `SUM(xp)` y se copia a `users.currentXp` para que Home cargue sin recalcular.
+- El IMC se guarda ya calculado (desnormalización) para no recalcularlo al graficar.
+- Todas las tablas hijas usan `ForeignKey.CASCADE` hacia `users`.
+- Las preferencias alimentarias se leen con un `JOIN` (`PreferenceConAlimento`) para evitar el
+  problema N+1.
 
 ---
 
-## 🎨 Diseño y UX
+## 🎮 Integración con Godot
 
-### **Paleta de Colores**
-- **Primario**: Verde saludable (#4C662B)
-- **Secundario**: Dorado/Ámbar (#FFC107)
-- **Superficie**: Tema adaptable claro/oscuro
-- **Éxito**: Verde (#1D9E75)
-- **Advertencia**: Naranja (#F2994A)
-- **Error**: Rojo (#C62828)
+Los minijuegos son **proyectos Godot exportados como APK independientes**. Vita los lanza por
+*package name*:
 
-### **Animaciones**
-- Transiciones suaves entre pantallas
-- Animaciones de entrada/salida para banners de feedback
-- Efectos pulsantes en elementos hero
-- Scroll fluido con Material Motion
+1. `GameViewModel.solicitarAbrirJuego(packageName)` comprueba con `getLaunchIntentForPackage` que el
+   juego existe.
+2. Si **no** está instalado → muestra el error y **no otorga XP**.
+3. Si está instalado → guarda un `GameResult`, suma `+170 XP` y emite el evento de navegación.
+4. `GameScreen` abre el juego con `ActivityResultContracts.StartActivityForResult`.
 
+Los paquetes deben declararse en `<queries>` del `AndroidManifest.xml` (visibilidad de paquetes en
+Android 11+). **Si agregas un juego nuevo, añade su paquete ahí.**
+
+Los scripts de Godot (`godot/GODOT_ATRAPA.gd`) ya envían el resultado (`GANASTE` / `PERDISTE`) por
+broadcast con la acción `com.example.vita.GAME_RESULT`, pero actualmente la app **no usa ese
+resultado para dar XP** (ver [roadmap](#-limitaciones-conocidas-y-roadmap)).
+ 
 ---
 
-## 📦 Estructura de Datos
+## 🚀 Tecnologías
 
-### **Entidades Principales (Room)**
-| Entidad | Descripción |
-|---------|-------------|
-| `UserEntity` | Información básica del usuario (Firebase UID, nombre) |
-| `ProfileEntity` | Datos biométricos (peso, altura, IMC) |
-| `ProgressEntity` | XP, nivel, racha, logros |
-| `MealEntity` | Registro de comidas con calorías y nutrición |
-| `ChallengeEntity` | Retos generados con su estado |
-| `GameEntity` | Resultados de minijuegos |
-| `ChatMessageEntity` | Historial de conversaciones con IA |
-| `AchievementEntity` | Logros desbloqueados |
+| Área                    | Tecnología                                                   |
+|-------------------------|--------------------------------------------------------------|
+| Lenguaje                | Kotlin 2.0.21                                                |
+| UI                      | Jetpack Compose + Material 3 (BOM 2025.04.01)                |
+| Navegación              | Navigation Compose (rutas `String` en `Routes.kt`)           |
+| DI                      | Hilt 2.52                                                    |
+| Persistencia            | Room 2.6.1 (KSP)                                             |
+| Asincronía              | Coroutines + Flow                                            |
+| Autenticación           | Firebase Auth + Credential Manager (Google ID)               |
+| IA                      | Google Generative AI SDK 0.9.0 (Gemini)                      |
+| Tareas en segundo plano | WorkManager 2.10.0                                           |
+| Gráficos                | Canvas propio + Vico `2.0.0-alpha.28` (dependencia incluida) |
+| Red                     | Retrofit 2.11.0 + OkHttp 4.12.0                              |
+| Juegos                  | Godot Engine (APK independientes) + `godot_lib.aar`          |
+| SDK                     | `minSdk 24`, `targetSdk 35`, `compileSdk 35`, JDK 17         |
 
+ 
 ---
 
-## 🛠️ Configuración del Proyecto
+## 🛠️ Configuración del proyecto
 
-### **Requisitos Previos**
-- Android Studio Hedgehog (2023.1.1) o superior
-- JDK 17 o superior
-- SDK de Android API 35
-- Cuenta Firebase activa
+### Requisitos
 
-### **1. Clonar el Repositorio**
+- Android Studio reciente (con soporte para Kotlin 2.0 y AGP 8.7)
+- JDK 17
+- Proyecto de Firebase con Authentication habilitado (Email/Password y Google)
+- Claves de API de Gemini (Google AI Studio)
+
+### 1. Clonar
 ```bash
 git clone https://github.com/tu-usuario/vitagame.git
 cd vitagame
 ```
 
-### **2. Configurar Firebase**
-1. Crea un proyecto en [Firebase Console](https://console.firebase.google.com/)
-2. Agrega una app Android con el package name: `com.example.vita`
-3. Descarga el archivo `google-services.json` y colócalo en `app/`
-4. Habilita Authentication (Email/Password y Google Sign-In)
+### 2. Firebase
 
-### **3. Configurar Variables Locales**
-Crea el archivo `local.properties` en la raíz del proyecto:
+1. Crea un proyecto en [Firebase Console](https://console.firebase.google.com/).
+2. Registra la app Android con el package `com.example.vita`.
+3. Agrega el **SHA-1** de tu keystore de debug (sin él, Google Sign-In falla).
+4. Descarga `google-services.json` y colócalo en `app/`.
+5. Habilita **Authentication → Email/Password y Google**.
+6. Copia el *Web client ID* en `FirebaseAuthDataSource.WEB_CLIENT_ID`.
+
+### 3. `local.properties`
+
+Crea (o edita) `local.properties` en la raíz:
+
 ```properties
-# Modelo de Gemini para generación de retos
-modelName=gemini-pro
-
-# API Keys (obtener desde Google AI Studio)
-apiChatb=TU_API_KEY_PARA_CHATBOT
-apiRetos=TU_API_KEY_PARA_RETOS
+# Modelo de Gemini a usar (ej. gemini-1.5-flash)
+modelName=TU_MODELO
+# Claves de API (Google AI Studio). Se usan dos para separar cuotas.
+apiChatb=TU_API_KEY_CHATBOT
+apiRetos=TU_API_KEY_RETOS
 ```
 
-> ⚠️ **IMPORTANTE**: Nunca subas `local.properties` o `google-services.json` a tu repositorio público. Estos archivos ya están incluidos en `.gitignore`.
+`app/build.gradle.kts` las lee y las expone como `BuildConfig.MODEL_NAME`, `BuildConfig.API_CHAT` y
+`BuildConfig.API_RETOS`.
 
-### **4. Compilar y Ejecutar**
+| Clave      | La usa                               |
+|------------|--------------------------------------|
+| `apiChatb` | Chatbot **y** estimación de calorías |
+| `apiRetos` | Generación de retos                  |
+
+### 4. Minijuegos (opcional)
+
+Instala en el dispositivo los APK de Godot:
+
+- `com.example.atrapasalud`
+- `com.example.velocidad`
+
+Sin ellos la app funciona, pero los juegos mostrarán "no está instalado".
+
+### 5. Compilar
 ```bash
-# Sincronizar Gradle
-./gradlew sync
-
-# Compilar debug APK
-./gradlew assembleDebug
-
-# Instalar en dispositivo conectado
-./gradlew installDebug
+./gradlew assembleDebug      # genera el APK
+./gradlew installDebug       # instala en el dispositivo conectado
 ```
 
+> ⚠️ **Nunca subas** `local.properties` ni `google-services.json` a un repositorio público. Verifica
+> que estén en `.gitignore`.
+ 
 ---
 
-## 🎯 Sistema de Gamificación
+## 📂 Estructura del proyecto
 
-### **Economía de XP**
-| Acción | XP Ganado |
-|--------|-----------|
-| Registrar comida (Muy Saludable) | +20 XP |
-| Registrar comida (Saludable) | +15 XP |
-| Registrar comida (Regular) | +8 XP |
-| Completar reto diario | +80 XP |
-| Completar reto semanal | +400 XP |
-| Ganar minijuego Godot | +170 XP |
-| Superar límite calórico | +2 XP (penalización) |
+```
+app/src/main/java/com/example/vita/
+├── core/                    DateTimeUtils (inicio/fin de día, semana, rachas)
+├── data/
+│   ├── local/
+│   │   ├── dao/             UserDao, ProfileDao, ProgressDao, MealDao, FoodDao,
+│   │   │                    FoodPreferenceDao, ChallengeDao, ArchivementDao,
+│   │   │                    GameDao, ChatMessageDao
+│   │   ├── db/              AppDatabase, Migrations
+│   │   ├── entities/        Entidades Room + PreferenceConAlimento
+│   │   └── datasource/      GodotGameDataSource
+│   ├── mapper/              Entity ↔ Domain
+│   ├── remote/
+│   │   ├── firebase/        FirebaseAuthDataSource
+│   │   ├── gemini/          GeminiRetosDataSource, GeminiCaloriasDataSource
+│   │   └── godot/           GodotVitaPlugin, GameResultReceiver
+│   └── repository/          Implementaciones de repositorios
+├── di/                      Módulos Hilt
+├── domain/
+│   ├── model/               User, Progress, Meal, Challenger, GameConfig,
+│   │                        LevelCalculator, NutritionClassifier…
+│   ├── repository/          Interfaces
+│   └── usecase/             auth, chat, comida, progreso, retos,
+│                            achievement, juegos, perfil, godot
+├── ui/
+│   ├── components/          Cards, hero headers, formularios
+│   ├── charts/              BmiIndicator, WeeklyXpChart, WeeklyCaloriesLineChart
+│   ├── navigation/          Routes, AppNavigation
+│   ├── screens/             Login, CreateAcount, Home, Retos, Game,
+│   │                        Progress, Profile, ChatBot
+│   └── theme/               Color, Theme, Type
+└── work/                    ReminderScheduler, HydrationReminderWorker,
+                             WalkReminderWorker
+godot/                       Scripts y manifest de los minijuegos
+```
 
-### **Sistema de Niveles**
-- Nivel calculado dinámicamente basado en XP total acumulado
-- Progresión cuadrática: más XP necesario por nivel
-- Visualización de nivel actual en el perfil
-
-### **Rachas**
-- Incrementa al completar al menos un reto por día
-- Se resetea si se pierde un día
-- Motivación visual con indicador de fuego 🔥
-
+ 
 ---
 
-## 🤝 Minijuegos Godot
+## ⚠️ Limitaciones conocidas y roadmap
 
-VitaGame integra minijuegos desarrollados en Godot Engine que se comunican con la app principal:
+**Estado actual**
 
-### **Integración**
-- Los juegos son apps Android independientes (`.apk` separados)
-- Se lanzan mediante `ActivityResultContracts`
-- Resultados escritos en archivo compartido (`game_result.txt`)
-- La app principal lee el resultado al regresar
+- El XP de minijuegos se otorga **al abrir** el juego, no al ganarlo. El resultado (`GANASTE`/
+  `PERDISTE`) que envía Godot aún no se procesa.
+- Se puede repetir "Jugar ahora" para sumar XP sin límite.
+- Los retos semanales usan `+80 XP` al completarse; `GameConfig.XP_RETO_SEMANAL` (400) todavía no se
+  aplica.
+- Firestore está como dependencia, pero la sincronización en la nube no está implementada: los datos
+  viven solo en Room.
+- El chatbot, la estimación de calorías y la generación de retos requieren conexión a internet.
+- El registro de comidas depende de lo que el usuario declare (sesgo de autodeclaración).
 
-### **Juegos Disponibles**
-1. **Atrapa Saludable** - Package: `com.example.atrapasalud`
-2. **Nutri Defensores** - Package: `com.example.velocidad`
+**Próximos pasos**
 
-### **Configuración de Godot**
-- Exportar juegos Godot como bibliotecas (`.aar`) en `app/libs/`
-- Configurar GodotPlugin para comunicación nativa
-- Manejo de archivos en almacenamiento externo
-
----
-
-## 📊 Gráficos y Visualizaciones
-
-Utilizando **Vico Charts** para representar:
-
-- **Gráfico de Barras**: XP ganada por día de la semana
-- **Gráfico de Líneas**: Calorías consumidas semanalmente
-- **Indicador de IMC**: Visualización semicircular del índice
-- **Barras de Progreso**: Retos completados vs pendientes
-
----
-
-## 🔒 Seguridad
-
-- **Firebase Authentication**: Tokens JWT seguros
-- **Google Sign-In**: OAuth 2.0 con credenciales nativas
-- **Room Encryption**: Datos locales protegidos
-- **Proguard**: Ofuscación de código en release
-- **Variables Ocultas**: API keys en `BuildConfig` via `local.properties`
+- [ ] Dar XP solo cuando el minijuego devuelva `GANASTE` (registrar `GameResultReceiver` y procesar
+  el resultado).
+- [ ] Límite diario o *cooldown* de XP por minijuego.
+- [ ] Aplicar `XP_RETO_SEMANAL` a los retos semanales.
+- [ ] Sincronización de datos clave con Cloud Firestore.
+- [ ] Pruebas unitarias de casos de uso (`AgregarXpUseCase`, `NutritionClassifier`).
+- [ ] Reconocimiento visual de alimentos para reducir el error de registro manual.
 
 ---
 
 ## 📄 Licencia
 
+Distribuido bajo la licencia **Apache 2.0**. Consulta el archivo `LICENSE` para más información.
+
 ```
 Copyright 2025-2026 VitaGame Team
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
 ```
 
+ 
 ---
 
 <p align="center">
-  <strong>💚 Hecho con pasión por la salud y el código abierto</strong>
-</p>
-
-<p align="center">
-  <a href="#-características-principales">Características</a> •
-  <a href="#-arquitectura">Arquitectura</a> •
-  <a href="#-tecnologías-utilizadas">Tecnologías</a> •
-  <a href="#-configuración-del-proyecto">Configuración</a> •
-  <a href="#-roadmap">Roadmap</a>
+  <strong>💚 Hecho para promover hábitos alimentarios saludables</strong>
 </p>
