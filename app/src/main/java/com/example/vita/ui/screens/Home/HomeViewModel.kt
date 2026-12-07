@@ -12,6 +12,7 @@ import com.example.vita.domain.repository.AuthRepository
 import com.example.vita.domain.repository.ProgresoRepository
 import com.example.vita.domain.repository.UserRepository
 import com.example.vita.domain.usecase.comida.EliminarComidaUseCase
+import com.example.vita.domain.usecase.comida.EstimarCaloriasUseCase
 import com.example.vita.domain.usecase.comida.ObtenerComidasHoyUseCase
 import com.example.vita.domain.usecase.comida.RegistrarComidaConXpUseCase
 import com.example.vita.domain.usecase.progreso.AgregarXpUseCase
@@ -39,7 +40,9 @@ class HomeViewModel @Inject constructor(
     private val registrarComidaConXpUseCase: RegistrarComidaConXpUseCase,
     private val eliminarComidaUseCase: EliminarComidaUseCase,
     private val actualizarProgresoRetoUseCase: ActualizarProgresoRetoUseCase,
-    private val agregarXpUseCase: AgregarXpUseCase
+    private val agregarXpUseCase: AgregarXpUseCase,
+    private val estimarCaloriasUseCase: EstimarCaloriasUseCase
+
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -122,6 +125,10 @@ class HomeViewModel @Inject constructor(
             }
         }
     }
+
+    /** Suspend a propósito: el card la llama desde su propio scope y espera el resultado. */
+    suspend fun estimarCalorias(descripcion: String): Result<Int> =
+        estimarCaloriasUseCase(descripcion)
 
     fun limpiarFeedbackNutricion() {
         _uiState.update { it.copy(ultimaNutricion = null) }

@@ -12,8 +12,10 @@ import com.example.vita.data.local.dao.ProgressDao
 import com.example.vita.data.local.dao.UserDao
 import com.example.vita.data.local.datasource.GodotGameDataSource
 import com.example.vita.data.remote.firebase.FirebaseAuthDataSource
+import com.example.vita.data.remote.gemini.GeminiCaloriasDataSource
 import com.example.vita.data.repository.AchievementRepositoryImpl
 import com.example.vita.data.repository.AuthRepositoryImpl
+import com.example.vita.data.repository.CalorieEstimatorRepositoryImpl
 import com.example.vita.data.repository.ChallengeRepositoryImpl
 import com.example.vita.data.repository.ChatRepositoryImpl
 import com.example.vita.data.repository.FoodRepositoryImpl
@@ -25,6 +27,7 @@ import com.example.vita.data.repository.ProgresoRepositoryImpl
 import com.example.vita.data.repository.UserRepositoryImpl
 import com.example.vita.domain.repository.AchievementRepository
 import com.example.vita.domain.repository.AuthRepository
+import com.example.vita.domain.repository.CalorieEstimatorRepository
 import com.example.vita.domain.repository.ChallengeRepository
 import com.example.vita.domain.repository.ChatRepository
 import com.example.vita.domain.repository.FoodRepository
@@ -92,4 +95,9 @@ object RepositoryModule {
     @Provides @Singleton
     fun provideGodotGameRepository(dataSource: GodotGameDataSource): GodotGameRepository =
         GodotGameRepositoryImpl(dataSource)
+
+    @Provides
+    @Singleton
+    fun provideCalorieEstimatorRepository(ds: GeminiCaloriasDataSource): CalorieEstimatorRepository =
+        CalorieEstimatorRepositoryImpl(ds)
 }
