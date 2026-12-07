@@ -5,9 +5,9 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.work.*
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
 import com.example.vita.R
-import java.util.concurrent.TimeUnit
 
 class HydrationReminderWorker(
     context: Context,
@@ -15,27 +15,24 @@ class HydrationReminderWorker(
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result {
-        showNotification(
-            title   = "¡Misión de Hidratación! 💧",
-            message = "Es hora de beber agua para recuperar estamina y mejorar tu salud."
-        )
-        scheduleNext()
-        return Result.success()
-    }
+        val tipo = "agua"
 
-    // Corregido: enqueueUniqueWork evita notificaciones duplicadas
-    private fun scheduleNext() {
-        val request = OneTimeWorkRequestBuilder<HydrationReminderWorker>()
-            .setInitialDelay(24, TimeUnit.HOURS)
-            .addTag("agua")
-            .build()
+        // Si el usuario lo desactivó mientras el trabajo estaba en cola: no hacer nada
+        if (!ReminderScheduler.estaActivo(applicationContext, tipo)) return Result.success()
 
-        WorkManager.getInstance(applicationContext)
-            .enqueueUniqueWork(
-                "work_agua_daily",
-                ExistingWorkPolicy.REPLACE,
-                request
+        val (hora, minuto) = ReminderScheduler.leerHora(applicationContext, tipo)
+
+        // Solo notificar si estamos cerca de la hora configurada
+        if (ReminderScheduler.estaEnVentana(hora, minuto)) {
+            showNotification(
+                title = "¡Misión de Hidratación! 💧",
+                message = "Es hora de beber agua para recuperar estamina y mejorar tu salud."
             )
+        }
+
+        // Próxima ocurrencia de la hora configurada (no "ahora + 24h")
+        ReminderScheduler.programar(applicationContext, tipo, hora, minuto)
+        return Result.success()
     }
 
     private fun showNotification(title: String, message: String) {

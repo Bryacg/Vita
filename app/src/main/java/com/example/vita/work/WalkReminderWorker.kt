@@ -5,8 +5,8 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.work.*
-import java.util.concurrent.TimeUnit
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
 
 class WalkReminderWorker(
     context: Context,
@@ -14,27 +14,21 @@ class WalkReminderWorker(
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result {
-        showNotification(
-            title   = "¡Misión de Exploración! 👟",
-            message = "Es un gran momento para salir a caminar. ¡Suma pasos para tu nivel!"
-        )
-        scheduleNext()
-        return Result.success()
-    }
+        val tipo = "caminar"
 
-    // Corregido: enqueueUniqueWork evita duplicados
-    private fun scheduleNext() {
-        val request = OneTimeWorkRequestBuilder<WalkReminderWorker>()
-            .setInitialDelay(24, TimeUnit.HOURS)
-            .addTag("caminar")
-            .build()
+        if (!ReminderScheduler.estaActivo(applicationContext, tipo)) return Result.success()
 
-        WorkManager.getInstance(applicationContext)
-            .enqueueUniqueWork(
-                "work_caminar_daily",
-                ExistingWorkPolicy.REPLACE,
-                request
+        val (hora, minuto) = ReminderScheduler.leerHora(applicationContext, tipo)
+
+        if (ReminderScheduler.estaEnVentana(hora, minuto)) {
+            showNotification(
+                title = "¡Misión de Exploración! 👟",
+                message = "Es un gran momento para salir a caminar. ¡Suma pasos para tu nivel!"
             )
+        }
+
+        ReminderScheduler.programar(applicationContext, tipo, hora, minuto)
+        return Result.success()
     }
 
     private fun showNotification(title: String, message: String) {

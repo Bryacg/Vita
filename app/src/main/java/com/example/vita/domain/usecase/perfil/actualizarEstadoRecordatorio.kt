@@ -1,65 +1,42 @@
 package com.example.vita.domain.usecase.perfil
 
 import android.content.Context
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import com.example.vita.work.HydrationReminderWorker
-import com.example.vita.work.WalkReminderWorker  // ✅ nombre corregido
+import com.example.vita.work.ReminderScheduler
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.Calendar
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 class ManageReminderUseCase @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
-    private val prefs = context.getSharedPreferences("misiones_prefs", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(
+        ReminderScheduler.PREFS, Context.MODE_PRIVATE
+    )
 
     operator fun invoke(tipo: String, activo: Boolean, hora: Int, minuto: Int) {
         val horaStr = "${hora.toString().padStart(2, '0')}:${minuto.toString().padStart(2, '0')}"
+
+        // 1. Guardar primero: el worker lee de aquí la hora vigente
         prefs.edit().apply {
             putBoolean("${tipo}_activo", activo)
             putString("${tipo}_hora", horaStr)
             apply()
         }
 
-        val workManager = WorkManager.getInstance(context)
-        val workName    = "work_$tipo"
+        // 2. Matar la cadena vieja "work_<tipo>_daily" que causaba los duplicados
+        ReminderScheduler.cancelarLegado(context, tipo)
 
+        // 3. Apagar o reprogramar con una sola cadena
         if (!activo) {
-            workManager.cancelUniqueWork(workName)
-            return
+            ReminderScheduler.cancelar(context, tipo)
+        } else {
+            ReminderScheduler.programar(context, tipo, hora, minuto)
         }
-
-        val delay = calcularDelay(hora, minuto)
-        val workRequest = when (tipo.lowercase()) {
-            "agua"    -> OneTimeWorkRequestBuilder<HydrationReminderWorker>()
-            "caminar" -> OneTimeWorkRequestBuilder<WalkReminderWorker>() // ✅ nombre corregido
-            else      -> OneTimeWorkRequestBuilder<HydrationReminderWorker>()
-        }
-            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
-            .addTag(tipo)
-            .build()
-
-        workManager.enqueueUniqueWork(workName, ExistingWorkPolicy.REPLACE, workRequest)
     }
 
     fun obtenerEstadoGuardado(tipo: String): Pair<Boolean, String> {
-        val activo     = prefs.getBoolean("${tipo}_activo", false)
+        val activo = prefs.getBoolean("${tipo}_activo", false)
         val horaDefault = if (tipo == "agua") "09:00" else "17:30"
-        val hora       = prefs.getString("${tipo}_hora", horaDefault) ?: horaDefault
+        val hora = prefs.getString("${tipo}_hora", horaDefault) ?: horaDefault
         return Pair(activo, hora)
-    }
-
-    private fun calcularDelay(hora: Int, minuto: Int): Long {
-        val hoy        = Calendar.getInstance()
-        val programada = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hora)
-            set(Calendar.MINUTE, minuto)
-            set(Calendar.SECOND, 0)
-        }
-        if (programada.before(hoy)) programada.add(Calendar.DAY_OF_MONTH, 1)
-        return programada.timeInMillis - hoy.timeInMillis
     }
 }
