@@ -6,9 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.example.compose.VitaTheme
 import com.example.vita.ui.navigation.AppNavigation
-import com.example.vita.ui.screens.Login.LoginScreen
-import com.example.vita.ui.screens.Login.LoginViewModel
-
+import com.example.vita.work.SyncWorker
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -19,8 +17,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             VitaTheme {
-               AppNavigation()
+                AppNavigation()
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        SyncWorker.programar(applicationContext) // respalda al salir de la app
     }
 }

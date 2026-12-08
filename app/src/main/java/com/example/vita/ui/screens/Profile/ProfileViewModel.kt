@@ -2,14 +2,28 @@ package com.example.vita.ui.screens.Profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.vita.domain.model.*
-import com.example.vita.domain.repository.*
+import com.example.vita.domain.model.Achievement
+import com.example.vita.domain.model.Food
+import com.example.vita.domain.model.FoodPreference
+import com.example.vita.domain.model.Profile
+import com.example.vita.domain.model.User
+import com.example.vita.domain.repository.AuthRepository
+import com.example.vita.domain.repository.FoodRepository
+import com.example.vita.domain.repository.ProfileRepository
+import com.example.vita.domain.repository.ProgresoRepository
+import com.example.vita.domain.repository.UserRepository
 import com.example.vita.domain.usecase.achievement.EvaluarLogrosUseCase
 import com.example.vita.domain.usecase.auth.SignOutUseCase
 import com.example.vita.domain.usecase.perfil.ManageReminderUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -129,8 +143,12 @@ class ProfileViewModel @Inject constructor(
 
     fun cerrarSesion(onNavigateToLogin: () -> Unit) {
         viewModelScope.launch {
-            signOutUseCase()
-            onNavigateToLogin()
+            try {
+                signOutUseCase()
+                onNavigateToLogin()
+            } catch (e: Exception) {
+                _uiState.update { it.copy(error = "No se pudo respaldar. Revisa tu conexión.") }
+            }
         }
     }
 }

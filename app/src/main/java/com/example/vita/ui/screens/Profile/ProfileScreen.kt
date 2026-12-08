@@ -140,7 +140,7 @@ fun ProfileScreen(
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
-
+                uiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 // Botón cerrar sesión
                 Button(
                     onClick  = { viewModel.cerrarSesion { onLogoutSuccess() } },

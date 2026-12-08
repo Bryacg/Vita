@@ -3,13 +3,16 @@ package com.example.vita.domain.usecase.auth
 import com.example.vita.domain.model.User
 import com.example.vita.domain.repository.AuthRepository
 import com.example.vita.domain.repository.ProfileRepository
+import com.example.vita.domain.repository.SyncRepository
 import com.example.vita.domain.repository.UserRepository
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 class ObtenerSesionUseCase @Inject constructor(
     private val authRepository: AuthRepository,
     private val userRepository: UserRepository,
-    private val profileRepository: ProfileRepository
+    private val profileRepository: ProfileRepository,
+    private val syncRepository: SyncRepository
 ) {
     data class ResultadoSesion(val necesitaPerfil: Boolean)
 
@@ -29,6 +32,11 @@ class ObtenerSesionUseCase @Inject constructor(
         val uid = authRepository.getCurrentUserId()
             ?: throw IllegalStateException("No hay usuario autenticado")
 
+        runCatching {
+            withTimeoutOrNull(5_000) { // Máximo 5 segundos de espera al abrir la app
+                syncRepository.restaurar(uid)
+            }
+        }
         val existingUser = userRepository.getUserById(uid)
 
         if (existingUser == null) {

@@ -5,6 +5,7 @@ import com.example.vita.domain.model.Progress
 import com.example.vita.domain.model.User
 import com.example.vita.domain.repository.AuthRepository
 import com.example.vita.domain.repository.ProgresoRepository
+import com.example.vita.domain.repository.SyncRepository
 import com.example.vita.domain.repository.UserRepository
 import javax.inject.Inject
 
@@ -17,11 +18,13 @@ import javax.inject.Inject
 class ObtenerOCrearProgresoUseCase @Inject constructor(
     private val progresoRepository: ProgresoRepository,
     private val userRepository: UserRepository,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val syncRepository: SyncRepository
 ) {
     suspend operator fun invoke(uid: String): Progress {
         // Garantiza que el usuario existe en Room antes de
         // intentar insertar cualquier entidad relacionada
+        runCatching { syncRepository.restaurar(uid) } // sin internet, se reintenta luego
         asegurarUsuarioEnRoom(uid)
         return progresoRepository.getProgreso(uid) ?: crearProgresoInicial(uid)
     }

@@ -111,9 +111,13 @@ fun TermsAndPrivacyPolicyScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "De conformidad con la normativa vigente en materia de protección de datos, el Usuario otorga su consentimiento expreso, libre e informado para que Bryan Michael Choez Giler recopile y trate sus datos personales con la única y exclusiva finalidad de gestionar su acceso, operatividad y soporte técnico dentro de la plataforma VitaGame.\n\n" +
-                                "Queda estrictamente prohibido el tratamiento de dicha información para fines distintos a los aquí estipulados, garantizando que los datos no serán cedidos a terceros, salvo obligación legal.\n\n" +
-                                "El Usuario podrá ejercer sus derechos de acceso, rectificación, cancelación y oposición (ARCO) enviando una solicitud a bchoez1103@utm.edu.ec.",
+                        text = "De conformidad con la normativa vigente en materia de protección de " +
+                                "datos personales y la Ley Orgánica de Protección de Datos Personales del " +
+                                "Ecuador, el Usuario otorga su consentimiento expreso, libre e informado " +
+                                "para que la plataforma VitaGame recopile y trate su información " +
+                                "personal con la única y exclusiva finalidad de gestionar su acceso, " +
+                                "operatividad y soporte técnico, así como para fines investigativos " +
+                                "y de publicación académica.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Justify

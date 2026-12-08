@@ -24,6 +24,7 @@ import com.example.vita.data.repository.GodotGameRepositoryImpl
 import com.example.vita.data.repository.MealRepositoryImpl
 import com.example.vita.data.repository.ProfileRepositoryImpl
 import com.example.vita.data.repository.ProgresoRepositoryImpl
+import com.example.vita.data.repository.SyncRepositoryImpl
 import com.example.vita.data.repository.UserRepositoryImpl
 import com.example.vita.domain.repository.AchievementRepository
 import com.example.vita.domain.repository.AuthRepository
@@ -36,6 +37,7 @@ import com.example.vita.domain.repository.GodotGameRepository
 import com.example.vita.domain.repository.MealRepository
 import com.example.vita.domain.repository.ProfileRepository
 import com.example.vita.domain.repository.ProgresoRepository
+import com.example.vita.domain.repository.SyncRepository
 import com.example.vita.domain.repository.UserRepository
 import com.google.ai.client.generativeai.GenerativeModel
 import dagger.Module
@@ -100,4 +102,10 @@ object RepositoryModule {
     @Singleton
     fun provideCalorieEstimatorRepository(ds: GeminiCaloriasDataSource): CalorieEstimatorRepository =
         CalorieEstimatorRepositoryImpl(ds)
+
+
+    @Provides
+    @Singleton
+    fun provideSyncRepository(impl: SyncRepositoryImpl): SyncRepository = impl
+
 }
