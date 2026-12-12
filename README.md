@@ -13,7 +13,7 @@ VitaGame es una aplicación Android nativa desarrollada como **trabajo de titula
 Tecnológica)** en la Facultad de Ciencias Informáticas de la Universidad Técnica de Manabí. Combina
 seguimiento nutricional, retos diarios y semanales, un chatbot nutricional y minijuegos hechos en
 Godot, con un sistema de XP, niveles, rachas y logros que refuerza la motivación del usuario.
- 
+
 ---
 
 ## 📑 Tabla de contenidos
@@ -24,11 +24,12 @@ Godot, con un sistema de XP, niveles, rachas y logros que refuerza la motivació
 4. [Arquitectura](#️-arquitectura)
 5. [Modelo de datos](#-modelo-de-datos)
 6. [Integración con Godot](#-integración-con-godot)
-7. [Tecnologías](#-tecnologías)
-8. [Configuración del proyecto](#️-configuración-del-proyecto)
-9. [Estructura del proyecto](#-estructura-del-proyecto)
-10. [Limitaciones conocidas y roadmap](#-limitaciones-conocidas-y-roadmap)
-11. [Licencia](#-licencia)
+7. [Sincronización en la nube](#️-sincronización-en-la-nube)
+8. [Tecnologías](#-tecnologías)
+9. [Configuración del proyecto](#️-configuración-del-proyecto)
+10. [Estructura del proyecto](#-estructura-del-proyecto)
+11. [Limitaciones conocidas y roadmap](#-limitaciones-conocidas-y-roadmap)
+12. [Licencia](#-licencia)
 
 ---
 
@@ -53,7 +54,8 @@ flowchart LR
 **Paso a paso:**
 
 1. **Acceso.** El usuario acepta los términos de protección de datos e inicia sesión con
-   correo/contraseña o con Google (Credential Manager + Firebase Auth). Si es su primera vez, se le
+   correo/contraseña o con Google (Credential Manager + Firebase Auth). Al entrar, la app intenta *
+   *restaurar su respaldo desde la nube** (máximo 5 segundos de espera). Si es su primera vez, se le
    lleva a completar el perfil biométrico.
 2. **Registro de comidas.** Escribe o dicta lo que comió. La IA (Gemini) estima las calorías y un
    clasificador local asigna una categoría nutricional (*Muy saludable, Saludable, Regular, Poco
@@ -70,13 +72,16 @@ flowchart LR
    nivel, biometría, gustos y alergias).
 7. **Recordatorios.** WorkManager programa notificaciones de hidratación y caminata a la hora que el
    usuario configure en su perfil.
+8. **Respaldo en la nube.** Cada vez que la app pasa a segundo plano (`onStop`) se programa un
+   `SyncWorker` que sube todos los datos del usuario a Cloud Firestore. Al cerrar sesión se respalda
+   primero y solo entonces se borran los datos locales; al volver a iniciar sesión (incluso en otro
+   dispositivo) se restauran. Ver [Sincronización en la nube](#️-sincronización-en-la-nube).
 
 ---
 
 ## 📱 Características
 
 ### 🏠 Home
-
 - Cabecera con nombre, nivel, XP total y racha.
 - Formulario de registro de alimentos con **dictado por voz** (`es-EC`) y estimación de calorías con
   IA.
@@ -85,38 +90,34 @@ flowchart LR
 - "Reto del día": prioriza el reto que ya tiene avance.
 
 ### 🎯 Retos
-
 - **Diarios:** 4 retos generados por IA cada día. Vencen a las 23:59:59.
 - **Semanales:** 4 retos generados **solo los lunes**. Vencen el domingo a las 23:59:59.
 - Estados: `ACTIVO` → `PROGRESSO` → `COMPLETED` o `EXPIRED`.
 - Los retos vencidos se marcan como expirados automáticamente al abrir la pantalla.
 
 ### 🎮 Minijuegos (Godot)
-
 - **Atrapa Saludable** (`com.example.atrapasalud`)
 - **Nutri Defensores** (`com.example.velocidad`)
 - Si el juego no está instalado **no se otorga XP** y se muestra un error.
 
 ### 🤖 Chef IA
-
 - Chat con burbujas, historial guardado en Room.
 - Cada mensaje se enriquece con un prompt que incluye nombre, nivel, peso, altura, edad, género,
   alimentos que gustan/disgustan y **alergias** (el bot tiene prohibido sugerirlas).
 
 ### 📊 Progreso
-
 - Tarjetas de nivel, XP, comidas registradas y logros.
 - Indicador de **IMC** con categorías.
 - Gráfico de barras de **XP de los últimos 7 días**.
 - Gráfico de líneas de **calorías de los últimos 7 días**.
 
 ### 👤 Perfil
-
 - Datos biométricos editables.
 - Preferencias alimentarias: *Gusta, Disgusta, Alérgico*.
 - Colección de logros.
 - Recordatorios configurables de **agua** (por defecto 09:00) y **caminata** (por defecto 17:30).
-- Cierre de sesión (borra los datos locales del usuario).
+- Cierre de sesión: **primero respalda en la nube** y solo si el respaldo funciona borra los datos
+  locales (si falla, muestra un error y no borra nada).
 
 ---
 
@@ -169,7 +170,6 @@ El nivel se calcula por **rangos fijos de XP total** (`LevelCalculator`):
 ### Rachas
 
 Al ganar XP por primera vez en el día:
-
 - Si existe registro de **ayer**, la racha es `racha de ayer + 1`.
 - Si no existe, la racha **vuelve a 1**.
 
@@ -206,7 +206,6 @@ sequenceDiagram
     U-->>UI: Flow actualiza Home y Perfil
 ```
 
- 
 ---
 
 ## 🏗️ Arquitectura
@@ -228,7 +227,7 @@ flowchart TB
     subgraph DA[data/ — Datos]
         RP[Repository impl]
         L[(Room<br/>DAOs + Entities)]
-        R[Remote:<br/>Firebase Auth, Gemini]
+        R[Remote:<br/>Firebase Auth, Firestore, Gemini]
         MP[Mappers]
     end
     S --> VM --> UC --> RI
@@ -238,17 +237,17 @@ flowchart TB
     RP --> MP
 ```
 
-| Capa       | Responsabilidad                                                                                                 |
-|------------|-----------------------------------------------------------------------------------------------------------------|
-| **UI**     | Composables sin lógica de negocio. Cada pantalla tiene su `ViewModel` con un `StateFlow<UiState>`.              |
-| **Domain** | Modelos, interfaces de repositorio y casos de uso. No depende de Android (salvo casos puntuales).               |
-| **Data**   | Implementaciones de repositorios, DAOs de Room, fuentes remotas (Firebase y Gemini) y mappers `Entity ↔ Model`. |
-| **DI**     | Módulos Hilt: `AuthModule`, `DatabaseModule`, `NetworkModule`, `RepositoryModule`, `WorkMarkerModule`.          |
-| **Work**   | Workers de WorkManager para recordatorios.                                                                      |
+| Capa       | Responsabilidad                                                                                                                 |
+|------------|---------------------------------------------------------------------------------------------------------------------------------|
+| **UI**     | Composables sin lógica de negocio. Cada pantalla tiene su `ViewModel` con un `StateFlow<UiState>`.                              |
+| **Domain** | Modelos, interfaces de repositorio y casos de uso. No depende de Android (salvo casos puntuales).                               |
+| **Data**   | Implementaciones de repositorios, DAOs de Room, fuentes remotas (Firebase Auth, Firestore y Gemini) y mappers `Entity ↔ Model`. |
+| **DI**     | Módulos Hilt: `AuthModule`, `DatabaseModule`, `NetworkModule`, `RepositoryModule`, `WorkMarkerModule`.                          |
+| **Work**   | Workers de WorkManager: recordatorios (`HydrationReminderWorker`, `WalkReminderWorker`) y respaldo en la nube (`SyncWorker`).   |
 
 **Reactividad:** `UserDao.getUserStream()` y `ProgressDao.getProgresoStream()` devuelven `Flow`.
 Home y Progreso se suscriben con `combine(...)`, así que al ganar XP la pantalla se actualiza sola.
- 
+
 ---
 
 ## 🗄️ Modelo de datos
@@ -265,7 +264,7 @@ erDiagram
     users ||--o{ game_result : juega
     users ||--o{ food_preference : define
     food ||--o{ food_preference : referencia
- 
+
     users {
         string idUsuario PK
         string email
@@ -363,10 +362,93 @@ Los minijuegos son **proyectos Godot exportados como APK independientes**. Vita 
 Los paquetes deben declararse en `<queries>` del `AndroidManifest.xml` (visibilidad de paquetes en
 Android 11+). **Si agregas un juego nuevo, añade su paquete ahí.**
 
-Los scripts de Godot (`godot/GODOT_ATRAPA.gd`) ya envían el resultado (`GANASTE` / `PERDISTE`) por
-broadcast con la acción `com.example.vita.GAME_RESULT`, pero actualmente la app **no usa ese
-resultado para dar XP** (ver [roadmap](#-limitaciones-conocidas-y-roadmap)).
- 
+**Decisión de diseño: XP anticipada y desacoplada.** La comunicación entre apps (JNI /
+`BroadcastReceiver`) resultó poco fiable en dispositivos con gestión agresiva de procesos en segundo
+plano (notablemente MIUI), por lo que la XP no depende del resultado que devuelva el juego. Los
+scripts de Godot (`godot/GODOT_ATRAPA.gd`) aún envían `GANASTE` / `PERDISTE` por broadcast con la
+acción `com.example.vita.GAME_RESULT`, pero la app **no usa ese resultado para dar XP** (
+ver [roadmap](#-limitaciones-conocidas-y-roadmap)).
+
+---
+
+## ☁️ Sincronización en la nube
+
+VitaGame es **offline-first**: Room es la fuente de verdad y Cloud Firestore funciona como *
+*respaldo y restauración** de los datos del usuario (`SyncRepositoryImpl`, expuesto por la interfaz
+`SyncRepository`).
+
+### Estructura en Firestore
+
+```
+users/{uid}                      ← documento raíz
+ ├─ usuario        (fila de la tabla users)
+ ├─ recordatorios  (preferencias de agua y caminata)
+ └─ actualizado    (timestamp del último respaldo completo)
+users/{uid}/profile/{id}
+users/{uid}/progress/{id}
+users/{uid}/meal/{id}
+users/{uid}/achievement/{id}
+users/{uid}/challenge/{id}
+users/{uid}/game_result/{id}
+users/{uid}/chat_message/{id}
+users/{uid}/food/{id}
+users/{uid}/food_preference/{id}
+```
+
+### Cuándo se sincroniza
+
+| Momento                          | Qué ocurre                                                                                                                                                                             |
+|----------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Iniciar sesión / registrarse** | `ObtenerSesionUseCase` llama a `restaurar(uid)` con un tope de 5 s. Si no hay internet se continúa sin bloquear al usuario.                                                            |
+| **Abrir Home**                   | `ObtenerOCrearProgresoUseCase` vuelve a intentar `restaurar(uid)` para asegurar que el usuario existe en Room antes de crear registros (evita el error de FK `SQLITE 787`).            |
+| **Salir de la app**              | `MainActivity.onStop()` encola `SyncWorker` (WorkManager, requiere red). El worker ejecuta `restaurar` y luego `respaldar`; si falla, reintenta.                                       |
+| **Cerrar sesión**                | `SignOutUseCase` hace `restaurar` + `respaldar` con un tope de 20 s. Solo si tienen éxito se cierra la sesión, se borran los datos locales y se olvida el indicador de sincronización. |
+
+### Reglas de seguridad de los datos
+
+```mermaid
+flowchart TD
+    A[restaurar uid] --> B{¿Ya sincronizado<br/>en este dispositivo?}
+    B -->|Sí| Z[No hace nada]
+    B -->|No| C[Lee la nube<br/>Source.SERVER]
+    C -->|Sin internet| X[Falla: no marca como sincronizado]
+    C --> D{¿Existe respaldo?}
+    D -->|No| F[Marca dispositivo como sincronizado]
+    D -->|Sí| E[Descarga TODO antes<br/>de tocar Room]
+    E --> G[Reemplaza en una sola<br/>transacción de Room]
+    G --> H[Restaura recordatorios<br/>y reprograma WorkManager]
+    H --> F
+```
+
+- **Nunca respalda antes de restaurar.** `respaldar` exige que el dispositivo ya esté marcado como
+  sincronizado (`sync_prefs`); si no, lanza un error. Así un dispositivo nuevo y vacío no puede
+  sobrescribir el respaldo existente.
+- **Lectura desde el servidor.** Se usa `Source.SERVER` para que la falta de internet produzca un
+  error y no se interprete como "no hay respaldo".
+- **Foto consistente.** El respaldo lee todas las tablas dentro de una transacción de Room.
+- **Espejo exacto.** Por cada tabla se borran en la nube los documentos que ya no existen localmente
+  y se escriben los locales, en lotes de 400 operaciones (el límite de Firestore es 500).
+- **Documento raíz al final.** Se escribe en último lugar: su presencia indica un respaldo completo.
+- **Alimentos.** Al restaurar no se reutilizan los `id` antiguos de `food`: se busca por nombre o se
+  inserta uno nuevo y se reasignan los `foodId` de `food_preference`.
+- **Exclusión mutua.** Un `Mutex` evita que `restaurar` y `respaldar` se ejecuten a la vez.
+- **Sin contraseñas.** Solo se sube la fila de `users` (sin credenciales; la autenticación la
+  gestiona Firebase Auth).
+
+> ⚠️ **Reglas de Firestore:** configura las reglas para que cada usuario solo acceda a su propio
+> árbol:
+>
+> ```
+> rules_version = '2';
+> service cloud.firestore {
+>   match /databases/{database}/documents {
+>     match /users/{uid}/{document=**} {
+>       allow read, write: if request.auth != null && request.auth.uid == uid;
+>     }
+>   }
+> }
+> ```
+
 ---
 
 ## 🚀 Tecnologías
@@ -380,6 +462,7 @@ resultado para dar XP** (ver [roadmap](#-limitaciones-conocidas-y-roadmap)).
 | Persistencia            | Room 2.6.1 (KSP)                                             |
 | Asincronía              | Coroutines + Flow                                            |
 | Autenticación           | Firebase Auth + Credential Manager (Google ID)               |
+| Nube                    | Cloud Firestore (respaldo y restauración)                    |
 | IA                      | Google Generative AI SDK 0.9.0 (Gemini)                      |
 | Tareas en segundo plano | WorkManager 2.10.0                                           |
 | Gráficos                | Canvas propio + Vico `2.0.0-alpha.28` (dependencia incluida) |
@@ -387,13 +470,11 @@ resultado para dar XP** (ver [roadmap](#-limitaciones-conocidas-y-roadmap)).
 | Juegos                  | Godot Engine (APK independientes) + `godot_lib.aar`          |
 | SDK                     | `minSdk 24`, `targetSdk 35`, `compileSdk 35`, JDK 17         |
 
- 
 ---
 
 ## 🛠️ Configuración del proyecto
 
 ### Requisitos
-
 - Android Studio reciente (con soporte para Kotlin 2.0 y AGP 8.7)
 - JDK 17
 - Proyecto de Firebase con Authentication habilitado (Email/Password y Google)
@@ -406,21 +487,23 @@ cd vitagame
 ```
 
 ### 2. Firebase
-
 1. Crea un proyecto en [Firebase Console](https://console.firebase.google.com/).
 2. Registra la app Android con el package `com.example.vita`.
 3. Agrega el **SHA-1** de tu keystore de debug (sin él, Google Sign-In falla).
 4. Descarga `google-services.json` y colócalo en `app/`.
 5. Habilita **Authentication → Email/Password y Google**.
-6. Copia el *Web client ID* en `FirebaseAuthDataSource.WEB_CLIENT_ID`.
+6. Crea la base de datos de **Cloud Firestore** y publica
+   las [reglas de seguridad](#️-sincronización-en-la-nube) para que cada usuario acceda solo a sus
+   datos.
+7. Copia el *Web client ID* en `FirebaseAuthDataSource.WEB_CLIENT_ID`.
 
 ### 3. `local.properties`
-
 Crea (o edita) `local.properties` en la raíz:
 
 ```properties
 # Modelo de Gemini a usar (ej. gemini-1.5-flash)
 modelName=TU_MODELO
+
 # Claves de API (Google AI Studio). Se usan dos para separar cuotas.
 apiChatb=TU_API_KEY_CHATBOT
 apiRetos=TU_API_KEY_RETOS
@@ -435,9 +518,7 @@ apiRetos=TU_API_KEY_RETOS
 | `apiRetos` | Generación de retos                  |
 
 ### 4. Minijuegos (opcional)
-
 Instala en el dispositivo los APK de Godot:
-
 - `com.example.atrapasalud`
 - `com.example.velocidad`
 
@@ -451,7 +532,7 @@ Sin ellos la app funciona, pero los juegos mostrarán "no está instalado".
 
 > ⚠️ **Nunca subas** `local.properties` ni `google-services.json` a un repositorio público. Verifica
 > que estén en `.gitignore`.
- 
+
 ---
 
 ## 📂 Estructura del proyecto
@@ -472,7 +553,7 @@ app/src/main/java/com/example/vita/
 │   │   ├── firebase/        FirebaseAuthDataSource
 │   │   ├── gemini/          GeminiRetosDataSource, GeminiCaloriasDataSource
 │   │   └── godot/           GodotVitaPlugin, GameResultReceiver
-│   └── repository/          Implementaciones de repositorios
+│   └── repository/          Implementaciones de repositorios (incl. SyncRepositoryImpl)
 ├── di/                      Módulos Hilt
 ├── domain/
 │   ├── model/               User, Progress, Meal, Challenger, GameConfig,
@@ -488,11 +569,10 @@ app/src/main/java/com/example/vita/
 │   │                        Progress, Profile, ChatBot
 │   └── theme/               Color, Theme, Type
 └── work/                    ReminderScheduler, HydrationReminderWorker,
-                             WalkReminderWorker
+                             WalkReminderWorker, SyncWorker
 godot/                       Scripts y manifest de los minijuegos
 ```
 
- 
 ---
 
 ## ⚠️ Limitaciones conocidas y roadmap
@@ -504,8 +584,10 @@ godot/                       Scripts y manifest de los minijuegos
 - Se puede repetir "Jugar ahora" para sumar XP sin límite.
 - Los retos semanales usan `+80 XP` al completarse; `GameConfig.XP_RETO_SEMANAL` (400) todavía no se
   aplica.
-- Firestore está como dependencia, pero la sincronización en la nube no está implementada: los datos
-  viven solo en Room.
+- El respaldo en la nube es un **espejo completo** (la última copia sube y reemplaza a la anterior);
+  no hay fusión de cambios si se usa la misma cuenta en dos dispositivos a la vez.
+- Restaurar y respaldar requieren internet; sin conexión la app funciona con los datos locales y
+  reintenta después.
 - El chatbot, la estimación de calorías y la generación de retos requieren conexión a internet.
 - El registro de comidas depende de lo que el usuario declare (sesgo de autodeclaración).
 
@@ -515,7 +597,9 @@ godot/                       Scripts y manifest de los minijuegos
   el resultado).
 - [ ] Límite diario o *cooldown* de XP por minijuego.
 - [ ] Aplicar `XP_RETO_SEMANAL` a los retos semanales.
-- [ ] Sincronización de datos clave con Cloud Firestore.
+- [ ] Resolución de conflictos en la sincronización (fusión por fecha de modificación en lugar de
+  espejo completo).
+- [ ] Reglas de Firestore versionadas en el repositorio.
 - [ ] Pruebas unitarias de casos de uso (`AgregarXpUseCase`, `NutritionClassifier`).
 - [ ] Reconocimiento visual de alimentos para reducir el error de registro manual.
 
@@ -529,7 +613,6 @@ Distribuido bajo la licencia **Apache 2.0**. Consulta el archivo `LICENSE` para 
 Copyright 2025-2026 VitaGame Team
 ```
 
- 
 ---
 
 <p align="center">
